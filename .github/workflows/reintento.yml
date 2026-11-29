@@ -1,0 +1,72 @@
+name: Reintentar VM de Oracle
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  issues: write
+
+concurrency:
+  group: oci-reintento
+  cancel-in-progress: false
+
+jobs:
+  reintento:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Instalar OCI CLI
+        run: pip install --quiet oci-cli
+
+      - name: Configurar credenciales de OCI
+        env:
+          OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+        run: |
+          mkdir -p ~/.oci
+          printf '%s\n' "$OCI_PRIVATE_KEY" > ~/.oci/key.pem
+          chmod 600 ~/.oci/key.pem
+          {
+            echo "[DEFAULT]"
+            echo "user=$OCI_USER"
+            echo "fingerprint=$OCI_FINGERPRINT"
+            echo "tenancy=$OCI_TENANCY"
+            echo "region=$OCI_REGION"
+            echo "key_file=$HOME/.oci/key.pem"
+          } > ~/.oci/config
+          chmod 600 ~/.oci/config
+
+      - name: Lanzar la plantilla hasta que haya capacidad
+        env:
+          STACK_ID: ${{ secrets.OCI_STACK_ID }}
+          GH_TOKEN: ${{ github.token }}
+          SUPPRESS_LABEL_WARNING: "True"
+        run: |
+          fin=$((SECONDS + 330*60))
+          intento=0
+          while [ $SECONDS -lt $fin ]; do
+            intento=$((intento+1))
+            echo "Intento $intento"
+            estado=$(oci resource-manager job create-apply-job \
+              --stack-id "$STACK_ID" \
+              --execution-plan-strategy AUTO_APPROVED \
+              --wait-for-state SUCCEEDED --wait-for-state FAILED \
+              --max-wait-seconds 900 \
+              --query 'data."lifecycle-state"' --raw-output) || estado="ERROR"
+            echo "Resultado: $estado"
+            if [ "$estado" = "SUCCEEDED" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" \
+                --title "VM de Oracle creada" \
+                --body "La VM vm-idle ya está creada en Oracle. El reintento automático se ha desactivado."
+              gh workflow disable reintento.yml --repo "$GITHUB_REPOSITORY"
+              exit 0
+            fi
+            sleep 60
+          done
+          echo "Sin capacidad en esta tanda. Se reintenta en la siguiente ejecución programada."
