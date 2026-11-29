@@ -30,7 +30,7 @@ jobs:
           OCI_REGION: ${{ secrets.OCI_REGION }}
         run: |
           mkdir -p ~/.oci
-          printf '%s\n' "$OCI_PRIVATE_KEY" > ~/.oci/key.pem
+          printf '%s\n' "$OCI_PRIVATE_KEY" | sed -n '/-----BEGIN/,/-----END/p' > ~/.oci/key.pem
           chmod 600 ~/.oci/key.pem
           {
             echo "[DEFAULT]"
