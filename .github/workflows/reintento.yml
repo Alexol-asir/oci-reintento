@@ -67,7 +67,11 @@ jobs:
               gh workflow disable reintento.yml --repo "$GITHUB_REPOSITORY"
               exit 0
             fi
-            sleep 60
+            if [ "$estado" = "ERROR" ]; then
+              sleep 600
+            else
+              sleep 180
+            fi
           done
           echo "Sin capacidad en esta tanda. Relanzando el reintento."
           gh workflow run reintento.yml --repo "$GITHUB_REPOSITORY"
