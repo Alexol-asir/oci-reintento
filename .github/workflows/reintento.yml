@@ -69,4 +69,5 @@ jobs:
             fi
             sleep 60
           done
-          echo "Sin capacidad en esta tanda. Se reintenta en la siguiente ejecución programada."
+          echo "Sin capacidad en esta tanda. Relanzando el reintento."
+          gh workflow run reintento.yml --repo "$GITHUB_REPOSITORY"
