@@ -68,9 +68,9 @@ jobs:
               exit 0
             fi
             if [ "$estado" = "ERROR" ]; then
-              sleep 600
+              sleep 300
             else
-              sleep 180
+              sleep 300
             fi
           done
           echo "Sin capacidad en esta tanda. Relanzando el reintento."
